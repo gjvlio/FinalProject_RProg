@@ -1,0 +1,101 @@
+# ==============================================================================
+# File  : main.R
+# Owner : Project Lead
+# Role  : Entry point, package/module loader, and interactive switch() menu loop
+# ==============================================================================
+
+# 1. Load Required Packages ----------------------------------------------------
+required_packages <- c("dplyr", "ggplot2")
+missing_packages  <- required_packages[!(required_packages %in% rownames(installed.packages()))]
+
+if (length(missing_packages) > 0) {
+  stop(sprintf(
+    "Missing required package(s): %s. Install them with: install.packages(c(%s))",
+    paste(missing_packages, collapse = ", "),
+    paste(sprintf('"%s"', missing_packages), collapse = ", ")
+  ))
+}
+
+suppressPackageStartupMessages({
+  library(dplyr)
+  library(ggplot2)
+})
+
+# 2. Source All Project Modules (validation.R before crud.R) -------------------
+source("R/storage.R")
+source("R/validation.R")
+source("R/crud.R")
+source("R/search_filter.R")
+source("R/analytics_plots.R")
+
+# 3. Main Menu Controller ------------------------------------------------------
+display_main_menu <- function(record_count) {
+  today_str <- format(Sys.Date(), "%B %d, %Y")
+
+  cat("\n============================================================\n")
+  cat("        ACADEMIC PERFORMANCE & ANALYTICS PORTAL\n")
+  cat("      Faculty & Academic Advising Console (BSIT/BSCS/BSIS)\n")
+  cat("------------------------------------------------------------\n")
+  cat(sprintf("  Date: %-22s | Enrolled Students: %d\n", today_str, record_count))
+  cat("============================================================\n")
+  cat("  STUDENT RECORDS\n")
+  cat("    [1] Enroll / Add New Student\n")
+  cat("    [2] View Class Roster (All Students)\n")
+  cat("    [3] Search & Filter by Program or Standing\n")
+  cat("    [4] Update Student Grades\n")
+  cat("    [5] Remove Student Record\n")
+  cat("\n  DATA MANAGEMENT\n")
+  cat("    [6] Export / Import Roster (CSV)\n")
+  cat("\n  ANALYTICS & REPORTS\n")
+  cat("    [7] View Academic Performance Summary\n")
+  cat("    [8] Generate Performance Charts\n")
+  cat("\n  SESSION\n")
+  cat("    [0] Exit Portal\n")
+  cat("============================================================\n")
+}
+
+run_app <- function() {
+  # Initialize empty 10-column data.frame (0 pre-defined rows)
+  student_records <- init_student_records()
+
+  cat("\n============================================================\n")
+  cat("  Welcome! Starting a fresh academic session.\n")
+  cat(sprintf(
+    "  Roster initialized: %d student(s) | %d tracked fields\n",
+    nrow(student_records), ncol(student_records)
+  ))
+  cat("============================================================\n")
+  str(student_records)
+
+  repeat {
+    display_main_menu(nrow(student_records))
+    choice <- trimws(readline(prompt = "Enter your selection (0-8): "))
+
+    if (choice == "0") {
+      cat("\nThank you for using the Academic Performance & Analytics Portal. Goodbye!\n")
+      break
+    }
+
+    switch(
+      choice,
+      "1" = { student_records <- add_student(student_records) },
+      "2" = { view_all_students(student_records) },
+      "3" = { search_filter_students(student_records) },
+      "4" = { student_records <- update_student_grades(student_records) },
+      "5" = { student_records <- delete_student(student_records) },
+      "6" = { student_records <- handle_csv_menu(student_records) },
+      "7" = { show_summary_stats(student_records) },
+      "8" = { generate_plots(student_records) },
+      {
+        cat("\n[ERROR] Invalid selection. Please choose an option from 0 to 8.\n")
+      }
+    )
+  }
+
+  invisible(student_records)
+}
+
+# Launch automatically when sourced in an interactive R/RStudio session
+if (interactive()) {
+  run_app()
+}

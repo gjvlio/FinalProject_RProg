@@ -1,0 +1,15 @@
+# R / RStudio artifacts
+.Rhistory
+.RData
+.Ruserdata
+.Rproj.user/
+*.Rproj.user
+
+# VS Code / OS artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Temporary / scratch files
+*.tmp
+*.log
