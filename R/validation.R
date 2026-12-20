@@ -21,10 +21,13 @@ VALID_PROGRAMS <- c(
 get_non_empty_string <- function(prompt) {
   repeat {
     val <- trimws(readline(prompt = prompt))
+    if (tolower(val) == "back") {
+      return(NULL)
+    }
     if (nzchar(val)) {
       return(val)
     }
-    cat("[ERROR] Input cannot be empty. Please enter a valid value.\n")
+    cat("[ERROR] Input cannot be empty. Please enter a valid value (or 'back' to cancel).\n")
   }
 }
 
@@ -40,6 +43,9 @@ get_valid_program <- function(prompt, valid_programs = VALID_PROGRAMS) {
 
   repeat {
     raw <- trimws(readline(prompt = prompt))
+    if (tolower(raw) %in% c("back", "0")) {
+      return(NULL)
+    }
     idx <- match(toupper(raw), allowed_upper)
     if (!is.na(idx)) {
       return(valid_programs[idx])
@@ -62,6 +68,10 @@ get_valid_program <- function(prompt, valid_programs = VALID_PROGRAMS) {
 get_valid_integer <- function(prompt, min_val = -Inf, max_val = Inf) {
   repeat {
     raw <- trimws(readline(prompt = prompt))
+
+    if (tolower(raw) == "back") {
+      return(NULL)
+    }
 
     if (!nzchar(raw)) {
       cat("[ERROR] Input cannot be empty. Please enter a whole number.\n")
@@ -108,6 +118,10 @@ get_valid_integer <- function(prompt, min_val = -Inf, max_val = Inf) {
 get_valid_numeric <- function(prompt, min_val = -Inf, max_val = Inf) {
   repeat {
     raw <- trimws(readline(prompt = prompt))
+
+    if (tolower(raw) == "back") {
+      return(NULL)
+    }
 
     if (!nzchar(raw)) {
       cat("[ERROR] Input cannot be empty. Please enter a numeric value.\n")

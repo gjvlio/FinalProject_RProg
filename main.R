@@ -34,7 +34,7 @@ display_main_menu <- function(record_count) {
 
   cat("\n============================================================\n")
   cat("        ACADEMIC PERFORMANCE & ANALYTICS PORTAL\n")
-  cat("      Faculty & Academic Advising Console (BSIT/BSCS/BSIS)\n")
+  cat("      Faculty & Academic Advising Console (All Programs)\n")
   cat("------------------------------------------------------------\n")
   cat(sprintf("  Date: %-22s | Enrolled Students: %d\n", today_str, record_count))
   cat("============================================================\n")
@@ -67,27 +67,61 @@ run_app <- function() {
   cat("============================================================\n")
   str(student_records)
 
+  # Track whether in-memory records have unsaved edits
+  has_unsaved <- FALSE
+
   repeat {
     display_main_menu(nrow(student_records))
     choice <- trimws(readline(prompt = "Enter your selection (0-8): "))
 
     if (choice == "0") {
+      if (has_unsaved && nrow(student_records) > 0) {
+        if (get_yes_no("You have unsaved changes. Export to CSV before exiting? (Y/N): ")) {
+          save_to_csv(student_records)
+        }
+      }
       cat("\nThank you for using the Academic Performance & Analytics Portal. Goodbye!\n")
       break
     }
 
-    switch(
-      choice,
-      "1" = { student_records <- add_student(student_records) },
-      "2" = { view_all_students(student_records) },
-      "3" = { search_filter_students(student_records) },
-      "4" = { student_records <- update_student_grades(student_records) },
-      "5" = { student_records <- delete_student(student_records) },
-      "6" = { student_records <- handle_csv_menu(student_records) },
-      "7" = { show_summary_stats(student_records) },
-      "8" = { generate_plots(student_records) },
+    # Catch unexpected runtime errors (e.g., unimplemented module) without crashing the menu
+    tryCatch(
       {
-        cat("\n[ERROR] Invalid selection. Please choose an option from 0 to 8.\n")
+        switch(
+          choice,
+          "1" = {
+            before_n <- nrow(student_records)
+            student_records <- add_student(student_records)
+            if (nrow(student_records) != before_n) has_unsaved <- TRUE
+          },
+          "2" = { view_all_students(student_records) },
+          "3" = { search_filter_students(student_records) },
+          "4" = {
+            before_df <- student_records
+            student_records <- update_student_grades(student_records)
+            if (!identical(before_df, student_records)) has_unsaved <- TRUE
+          },
+          "5" = {
+            before_n <- nrow(student_records)
+            student_records <- delete_student(student_records)
+            if (nrow(student_records) != before_n) has_unsaved <- TRUE
+          },
+          "6" = {
+            student_records <- handle_csv_menu(student_records)
+            if (isTRUE(attr(student_records, "csv_synced"))) {
+              has_unsaved <- FALSE
+              attr(student_records, "csv_synced") <- NULL
+            }
+          },
+          "7" = { show_summary_stats(student_records) },
+          "8" = { generate_plots(student_records) },
+          {
+            cat("\n[ERROR] Invalid selection. Please choose an option from 0 to 8.\n")
+          }
+        )
+      },
+      error = function(e) {
+        cat(sprintf("\n[ERROR] Could not complete option [%s]: %s\n", choice, conditionMessage(e)))
       }
     )
   }
