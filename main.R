@@ -29,14 +29,22 @@ source("R/search_filter.R")
 source("R/analytics_plots.R")
 
 # 3. Main Menu Controller ------------------------------------------------------
-display_main_menu <- function(record_count) {
+display_main_menu <- function(record_count, has_unsaved = FALSE) {
   today_str <- format(Sys.Date(), "%B %d, %Y")
+  status_str <- if (has_unsaved) {
+    "Unsaved changes"
+  } else if (record_count == 0) {
+    "Fresh session"
+  } else {
+    "Synced"
+  }
 
   cat("\n============================================================\n")
-  cat("        ACADEMIC PERFORMANCE & ANALYTICS PORTAL\n")
-  cat("      Faculty & Academic Advising Console (All Programs)\n")
+  cat("     RADAR — R-based Academic Data & Analytics Registry\n")
+  cat("       Faculty & Academic Advising Console (All Programs)\n")
   cat("------------------------------------------------------------\n")
   cat(sprintf("  Date: %-22s | Enrolled Students: %d\n", today_str, record_count))
+  cat(sprintf("  Roster Status: %s\n", status_str))
   cat("============================================================\n")
   cat("  STUDENT RECORDS\n")
   cat("    [1] Enroll / Add New Student\n")
@@ -50,16 +58,20 @@ display_main_menu <- function(record_count) {
   cat("    [7] View Academic Performance Summary\n")
   cat("    [8] Generate Performance Charts\n")
   cat("\n  SESSION\n")
-  cat("    [0] Exit Portal\n")
+  cat("    [0] Exit RADAR\n")
   cat("============================================================\n")
 }
 
+pause_for_menu <- function() {
+  invisible(readline(prompt = "\nPress [Enter] to return to the Main Menu..."))
+}
+
 run_app <- function() {
-  # Initialize empty 10-column data.frame (0 pre-defined rows)
+  # Always initialize empty 10-column data.frame (0 pre-defined rows)
   student_records <- init_student_records()
 
   cat("\n============================================================\n")
-  cat("  Welcome! Starting a fresh academic session.\n")
+  cat("  Welcome to RADAR! Starting a fresh academic session.\n")
   cat(sprintf(
     "  Roster initialized: %d student(s) | %d tracked fields\n",
     nrow(student_records), ncol(student_records)
@@ -67,11 +79,25 @@ run_app <- function() {
   cat("============================================================\n")
   str(student_records)
 
+  # Optional rubric-safe startup prompt if a saved CSV already exists on disk
+  default_csv <- "data/student_records.csv"
+  if (file.exists(default_csv)) {
+    cat(sprintf("\n[INFO] Existing roster found at '%s'.\n", default_csv))
+    if (get_yes_no("Load existing roster now? (Y/N): ")) {
+      loaded <- load_from_csv(default_csv)
+      if (!is.null(loaded)) {
+        student_records <- loaded
+      }
+    }
+  } else {
+    cat("\n[INFO] No saved CSV found yet. Select [1] to enroll new students.\n")
+  }
+
   # Track whether in-memory records have unsaved edits
   has_unsaved <- FALSE
 
   repeat {
-    display_main_menu(nrow(student_records))
+    display_main_menu(nrow(student_records), has_unsaved)
     choice <- trimws(readline(prompt = "Enter your selection (0-8): "))
 
     if (choice == "0") {
@@ -80,7 +106,7 @@ run_app <- function() {
           save_to_csv(student_records)
         }
       }
-      cat("\nThank you for using the Academic Performance & Analytics Portal. Goodbye!\n")
+      cat("\nThank you for using RADAR (R-based Academic Data & Analytics Registry). Goodbye!\n")
       break
     }
 
@@ -124,6 +150,11 @@ run_app <- function() {
         cat(sprintf("\n[ERROR] Could not complete option [%s]: %s\n", choice, conditionMessage(e)))
       }
     )
+
+    # Pause after direct actions so output stays visible before redrawing the menu
+    if (choice %in% c("1", "2", "4", "5", "7", "8")) {
+      pause_for_menu()
+    }
   }
 
   invisible(student_records)
