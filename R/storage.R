@@ -126,11 +126,14 @@ handle_csv_menu <- function(df) {
     choice <- trimws(readline(prompt = "Enter your selection (0-2): "))
 
     if (choice == "1") {
-      save_to_csv(df)
+      if (isTRUE(save_to_csv(df))) {
+        attr(df, "csv_synced") <- TRUE
+      }
     } else if (choice == "2") {
       loaded <- load_from_csv()
       if (!is.null(loaded)) {
         df <- loaded
+        attr(df, "csv_synced") <- TRUE
       }
     } else if (choice == "0") {
       break

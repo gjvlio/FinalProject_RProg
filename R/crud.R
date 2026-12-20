@@ -22,7 +22,7 @@ find_student_index <- function(df, action_label) {
 
   repeat {
     target_id <- get_valid_integer(prompt_msg, min_val = 0L)
-    if (target_id == 0L) {
+    if (is.null(target_id) || target_id == 0L) {
       cat("\n[NOTICE] Action cancelled.\n")
       return(NULL)
     }
@@ -38,10 +38,16 @@ find_student_index <- function(df, action_label) {
 
 #' Add a new student record to student_records
 add_student <- function(df) {
-  cat("\n--- Enroll / Add New Student ---\n")
+  cat("\n--- Enroll / Add New Student (type 'back' at any prompt to cancel) ---\n")
 
-  # Prompt for student name and warn if it already exists
-  full_name <- get_non_empty_string("Enter Full Name: ")
+  if (is.null(df)) df <- init_student_records()
+
+  # Prompt for student name (0 or 'back' cancels) and warn if it already exists
+  full_name <- get_non_empty_string("Enter Full Name (or '0'/'back' to cancel): ")
+  if (is.null(full_name) || full_name == "0") {
+    cat("\n[NOTICE] Enrollment cancelled.\n")
+    return(df)
+  }
   if (nrow(df) > 0 && any(tolower(trimws(df$FullName)) == tolower(full_name))) {
     cat(sprintf("[WARNING] '%s' is already in the roster.\n", full_name))
     if (!get_yes_no("Enroll anyway? (Y/N): ")) {
@@ -51,12 +57,21 @@ add_student <- function(df) {
   }
 
   # Collect validated program, year level, grades, and attendance
-  program_prompt <- sprintf("Enter Program (%s): ", paste(VALID_PROGRAMS, collapse = ", "))
-  program        <- get_valid_program(program_prompt)
-  year_level     <- get_valid_integer("Enter Year Level (1-4): ", min_val = 1L, max_val = 4L)
-  midterm_grade  <- get_valid_numeric("Enter Midterm Grade (0-100): ", min_val = 0, max_val = 100)
-  final_grade    <- get_valid_numeric("Enter Final Exam Grade (0-100): ", min_val = 0, max_val = 100)
-  attendance     <- get_valid_numeric("Enter Attendance Rate (0-100): ", min_val = 0, max_val = 100)
+  cat(sprintf("Available Programs: %s\n", paste(VALID_PROGRAMS, collapse = ", ")))
+  program       <- get_valid_program("Enter Program: ")
+  if (is.null(program)) { cat("\n[NOTICE] Enrollment cancelled.\n"); return(df) }
+
+  year_level    <- get_valid_integer("Enter Year Level (1-4): ", min_val = 1L, max_val = 4L)
+  if (is.null(year_level)) { cat("\n[NOTICE] Enrollment cancelled.\n"); return(df) }
+
+  midterm_grade <- get_valid_numeric("Enter Midterm Grade (0-100): ", min_val = 0, max_val = 100)
+  if (is.null(midterm_grade)) { cat("\n[NOTICE] Enrollment cancelled.\n"); return(df) }
+
+  final_grade   <- get_valid_numeric("Enter Final Exam Grade (0-100): ", min_val = 0, max_val = 100)
+  if (is.null(final_grade)) { cat("\n[NOTICE] Enrollment cancelled.\n"); return(df) }
+
+  attendance    <- get_valid_numeric("Enter Attendance Rate (0-100): ", min_val = 0, max_val = 100)
+  if (is.null(attendance)) { cat("\n[NOTICE] Enrollment cancelled.\n"); return(df) }
 
   # Compute auto-generated fields
   student_id    <- generate_next_id(df)
@@ -112,6 +127,8 @@ view_all_students <- function(df) {
   cat(sprintf("\nTotal Student(s): %d | Passed: %d | Failed: %d\n",
               nrow(df), passed_count, failed_count))
 
+  if (interactive()) tryCatch(View(df, "Student Records"), error = function(e) NULL)
+
   invisible(NULL)
 }
 
@@ -125,27 +142,58 @@ update_student_grades <- function(df) {
     return(df)
   }
 
+  # Pop up spreadsheet viewer for StudentId reference
+  if (interactive()) tryCatch(View(df, "Student Records"), error = function(e) NULL)
+
   # Find the target student row
   idx <- find_student_index(df, "update")
   if (is.null(idx)) return(df)
 
-  # Show current student record before editing
+  # Show current student record and confirm identity
   cat(sprintf("\nSelected: [%d] %s (%s, Year %d)\n",
               df$StudentId[idx], df$FullName[idx], df$Program[idx], df$YearLevel[idx]))
   cat(sprintf("Current : Midterm = %.2f | Final Exam = %.2f | Attendance = %.1f%% | Avg = %.2f (%s)\n\n",
               df$MidtermGrade[idx], df$FinalExamGrade[idx], df$AttendanceRate[idx],
               df$FinalAverage[idx], df$Remarks[idx]))
 
+  if (!get_yes_no("Is this the student you're referring to? (Y/N): ")) {
+    cat("\n[NOTICE] Update cancelled.\n")
+    return(df)
+  }
+
   old_avg     <- df$FinalAverage[idx]
   old_remarks <- df$Remarks[idx]
 
-  # Prompt for updated grades (and optional attendance)
-  new_midterm <- get_valid_numeric("Enter New Midterm Grade (0-100): ", min_val = 0, max_val = 100)
-  new_final   <- get_valid_numeric("Enter New Final Exam Grade (0-100): ", min_val = 0, max_val = 100)
-
+  new_midterm    <- df$MidtermGrade[idx]
+  new_final      <- df$FinalExamGrade[idx]
   new_attendance <- df$AttendanceRate[idx]
-  if (get_yes_no("Update Attendance Rate as well? (Y/N): ")) {
-    new_attendance <- get_valid_numeric("Enter New Attendance Rate (0-100): ", min_val = 0, max_val = 100)
+  changed        <- FALSE
+
+  # Prompt Y/N for each field so unchanged grades don't need re-typing
+  if (get_yes_no("Update Midterm Grade? (Y/N): ")) {
+    val <- get_valid_numeric("Enter New Midterm Grade (0-100, or 'back'): ", min_val = 0, max_val = 100)
+    if (is.null(val)) { cat("\n[NOTICE] Update cancelled.\n"); return(df) }
+    new_midterm <- val
+    changed <- TRUE
+  }
+
+  if (get_yes_no("Update Final Exam Grade? (Y/N): ")) {
+    val <- get_valid_numeric("Enter New Final Exam Grade (0-100, or 'back'): ", min_val = 0, max_val = 100)
+    if (is.null(val)) { cat("\n[NOTICE] Update cancelled.\n"); return(df) }
+    new_final <- val
+    changed <- TRUE
+  }
+
+  if (get_yes_no("Update Attendance Rate? (Y/N): ")) {
+    val <- get_valid_numeric("Enter New Attendance Rate (0-100, or 'back'): ", min_val = 0, max_val = 100)
+    if (is.null(val)) { cat("\n[NOTICE] Update cancelled.\n"); return(df) }
+    new_attendance <- val
+    changed <- TRUE
+  }
+
+  if (!changed) {
+    cat("\n[NOTICE] No changes made.\n")
+    return(df)
   }
 
   # Recalculate FinalAverage and Remarks, then save into df
@@ -176,6 +224,9 @@ delete_student <- function(df) {
     cat("\n[NOTICE] No student records found. Add or load records first.\n")
     return(df)
   }
+
+  # Pop up spreadsheet viewer for StudentId reference
+  if (interactive()) tryCatch(View(df, "Student Records"), error = function(e) NULL)
 
   # Find the target student row
   idx <- find_student_index(df, "delete")

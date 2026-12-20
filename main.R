@@ -76,8 +76,7 @@ run_app <- function() {
 
     if (choice == "0") {
       if (has_unsaved && nrow(student_records) > 0) {
-        ans <- tolower(trimws(readline(prompt = "You have unsaved changes. Export to CSV before exiting? (Y/N): ")))
-        if (ans %in% c("y", "yes")) {
+        if (get_yes_no("You have unsaved changes. Export to CSV before exiting? (Y/N): ")) {
           save_to_csv(student_records)
         }
       }
@@ -98,8 +97,9 @@ run_app <- function() {
           "2" = { view_all_students(student_records) },
           "3" = { search_filter_students(student_records) },
           "4" = {
+            before_df <- student_records
             student_records <- update_student_grades(student_records)
-            has_unsaved <- TRUE
+            if (!identical(before_df, student_records)) has_unsaved <- TRUE
           },
           "5" = {
             before_n <- nrow(student_records)
@@ -108,7 +108,10 @@ run_app <- function() {
           },
           "6" = {
             student_records <- handle_csv_menu(student_records)
-            has_unsaved <- FALSE
+            if (isTRUE(attr(student_records, "csv_synced"))) {
+              has_unsaved <- FALSE
+              attr(student_records, "csv_synced") <- NULL
+            }
           },
           "7" = { show_summary_stats(student_records) },
           "8" = { generate_plots(student_records) },

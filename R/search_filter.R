@@ -11,12 +11,15 @@
 get_valid_remarks <- function(prompt) {
   repeat {
     raw <- tolower(trimws(readline(prompt = prompt)))
+    if (raw %in% c("back", "0")) {
+      return(NULL)
+    }
     if (raw == "passed") {
       return("Passed")
     } else if (raw == "failed") {
       return("Failed")
     }
-    cat("[ERROR] Invalid remarks value. Please enter 'Passed' or 'Failed'.\n")
+    cat("[ERROR] Invalid remarks value. Please enter 'Passed', 'Failed', or 'back' to cancel.\n")
   }
 }
 
@@ -36,6 +39,7 @@ display_filtered_results <- function(results, filter_label) {
   rownames(results) <- NULL
   print(results, row.names = FALSE)
   cat(sprintf("\nTotal matching record(s): %d\n", nrow(results)))
+  if (interactive()) tryCatch(View(results, paste("Filter:", filter_label)), error = function(e) NULL)
   invisible(NULL)
 }
 
@@ -62,16 +66,22 @@ search_filter_students <- function(df) {
     choice <- trimws(readline(prompt = "Enter your selection (0-4): "))
 
     if (choice == "1") {
-      target_program <- get_valid_program(sprintf("Enter Program (%s): ", program_list))
+      cat(sprintf("Available Programs: %s\n", program_list))
+      target_program <- get_valid_program("Enter Program (or 'back' to cancel): ")
+      if (is.null(target_program)) next
       results <- dplyr::filter(df, Program == target_program)
       display_filtered_results(results, sprintf("Program = %s", target_program))
     } else if (choice == "2") {
-      target_remarks <- get_valid_remarks("Enter Remarks (Passed / Failed): ")
+      target_remarks <- get_valid_remarks("Enter Remarks (Passed / Failed, or 'back'): ")
+      if (is.null(target_remarks)) next
       results <- dplyr::filter(df, Remarks == target_remarks)
       display_filtered_results(results, sprintf("Remarks = %s", target_remarks))
     } else if (choice == "3") {
-      target_program <- get_valid_program(sprintf("Enter Program (%s): ", program_list))
-      target_remarks <- get_valid_remarks("Enter Remarks (Passed / Failed): ")
+      cat(sprintf("Available Programs: %s\n", program_list))
+      target_program <- get_valid_program("Enter Program (or 'back' to cancel): ")
+      if (is.null(target_program)) next
+      target_remarks <- get_valid_remarks("Enter Remarks (Passed / Failed, or 'back'): ")
+      if (is.null(target_remarks)) next
       results <- dplyr::filter(
         df,
         Program == target_program & Remarks == target_remarks
@@ -81,16 +91,11 @@ search_filter_students <- function(df) {
         sprintf("Program = %s AND Remarks = %s", target_program, target_remarks)
       )
     } else if (choice == "4") {
-      query <- get_non_empty_string("Enter Student ID or Name keyword: ")
+      query <- get_non_empty_string("Enter Student ID (full/partial) or Name keyword (or 'back'): ")
+      if (is.null(query)) next
       if (grepl("^[0-9]+$", query)) {
-        target_num <- suppressWarnings(as.numeric(query))
-        if (is.finite(target_num) && target_num <= .Machine$integer.max) {
-          target_id <- as.integer(target_num)
-          results <- dplyr::filter(df, StudentId == target_id)
-        } else {
-          results <- df[0, , drop = FALSE]
-        }
-        display_filtered_results(results, sprintf("StudentId = %s", query))
+        results <- dplyr::filter(df, grepl(query, as.character(StudentId), fixed = TRUE))
+        display_filtered_results(results, sprintf("StudentId contains '%s'", query))
       } else {
         query_lower <- tolower(query)
         results <- dplyr::filter(df, grepl(query_lower, tolower(FullName), fixed = TRUE))
