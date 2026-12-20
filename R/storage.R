@@ -75,19 +75,29 @@ load_from_csv <- function(filepath = "data/student_records.csv") {
         return(NULL)
       }
 
+      # Handle empty CSV (header only) safely before type casting
+      if (nrow(loaded) == 0) {
+        cat(sprintf("\n[NOTICE] CSV at '%s' has 0 student records. Returning empty roster.\n", filepath))
+        return(init_student_records())
+      }
+
       # Reorder to exact schema and cast every column to its expected R type
       loaded <- loaded[, expected_cols, drop = FALSE]
-      loaded$StudentId      <- as.integer(loaded$StudentId)
+      loaded$StudentId      <- suppressWarnings(as.integer(loaded$StudentId))
       loaded$FullName       <- as.character(loaded$FullName)
       loaded$Program        <- as.character(loaded$Program)
-      loaded$YearLevel      <- as.integer(loaded$YearLevel)
-      loaded$MidtermGrade   <- as.numeric(loaded$MidtermGrade)
-      loaded$FinalExamGrade <- as.numeric(loaded$FinalExamGrade)
-      loaded$AttendanceRate <- as.numeric(loaded$AttendanceRate)
-      loaded$FinalAverage   <- as.numeric(loaded$FinalAverage)
+      loaded$YearLevel      <- suppressWarnings(as.integer(loaded$YearLevel))
+      loaded$MidtermGrade   <- suppressWarnings(as.numeric(loaded$MidtermGrade))
+      loaded$FinalExamGrade <- suppressWarnings(as.numeric(loaded$FinalExamGrade))
+      loaded$AttendanceRate <- suppressWarnings(as.numeric(loaded$AttendanceRate))
+      loaded$FinalAverage   <- suppressWarnings(as.numeric(loaded$FinalAverage))
       loaded$Remarks        <- as.character(loaded$Remarks)
       loaded$DateRecorded   <- as.Date(loaded$DateRecorded)
       rownames(loaded)      <- NULL
+
+      if (any(is.na(loaded$StudentId)) || any(is.na(loaded$DateRecorded))) {
+        cat("\n[WARNING] Some rows in the CSV have invalid StudentId or DateRecorded values (converted to NA).\n")
+      }
 
       cat(sprintf(
         "\n[SUCCESS] Loaded %d student record(s) from '%s'.\n",
