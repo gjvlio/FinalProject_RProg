@@ -5,7 +5,12 @@
 # ==============================================================================
 
 # Valid degree programs accepted across the system
-VALID_PROGRAMS <- c("BSIT", "BSCS", "BSIS")
+# Note: BSCpE preserves canonical mixed case to match data/student_records.csv
+VALID_PROGRAMS <- c(
+  "BSIT", "BSCS", "BSIS",
+  "BSA", "BSBA-FM", "BSBA-MM",
+  "BSCpE", "BSED-MATH", "BSPSY"
+)
 
 # 1. Input Validation Helpers --------------------------------------------------
 
@@ -25,22 +30,23 @@ get_non_empty_string <- function(prompt) {
 
 #' Prompt the user until a valid degree program code is entered
 #'
-#' Normalizes input with toupper(trimws(x)) and accepts BSIT, BSCS, or BSIS.
+#' Matches input case-insensitively and returns the canonical program code.
 #'
 #' @param prompt Character prompt displayed to the user.
 #' @param valid_programs Character vector of allowed program codes.
-#' @return Validated uppercase character program code.
+#' @return Validated canonical character program code.
 get_valid_program <- function(prompt, valid_programs = VALID_PROGRAMS) {
-  allowed <- toupper(valid_programs)
+  allowed_upper <- toupper(valid_programs)
 
   repeat {
-    val <- toupper(trimws(readline(prompt = prompt)))
-    if (val %in% allowed) {
-      return(val)
+    raw <- trimws(readline(prompt = prompt))
+    idx <- match(toupper(raw), allowed_upper)
+    if (!is.na(idx)) {
+      return(valid_programs[idx])
     }
     cat(sprintf(
       "[ERROR] Invalid program '%s'. Allowed options: %s.\n",
-      val, paste(allowed, collapse = ", ")
+      raw, paste(valid_programs, collapse = ", ")
     ))
   }
 }

@@ -49,9 +49,11 @@ search_filter_students <- function(df) {
     return(invisible(NULL))
   }
 
+  program_list <- paste(VALID_PROGRAMS, collapse = ", ")
+
   repeat {
     cat("\n--- Search & Filter Student Records ---\n")
-    cat("[1] Filter by Program (BSIT, BSCS, BSIS)\n")
+    cat(sprintf("[1] Filter by Program (%s)\n", program_list))
     cat("[2] Filter by Remarks (Passed / Failed)\n")
     cat("[3] Combined Filter (Program AND Remarks)\n")
     cat("[4] Search by Student ID or Name\n")
@@ -60,7 +62,7 @@ search_filter_students <- function(df) {
     choice <- trimws(readline(prompt = "Enter your selection (0-4): "))
 
     if (choice == "1") {
-      target_program <- get_valid_program("Enter Program (BSIT, BSCS, BSIS): ")
+      target_program <- get_valid_program(sprintf("Enter Program (%s): ", program_list))
       results <- dplyr::filter(df, Program == target_program)
       display_filtered_results(results, sprintf("Program = %s", target_program))
     } else if (choice == "2") {
@@ -68,7 +70,7 @@ search_filter_students <- function(df) {
       results <- dplyr::filter(df, Remarks == target_remarks)
       display_filtered_results(results, sprintf("Remarks = %s", target_remarks))
     } else if (choice == "3") {
-      target_program <- get_valid_program("Enter Program (BSIT, BSCS, BSIS): ")
+      target_program <- get_valid_program(sprintf("Enter Program (%s): ", program_list))
       target_remarks <- get_valid_remarks("Enter Remarks (Passed / Failed): ")
       results <- dplyr::filter(
         df,
