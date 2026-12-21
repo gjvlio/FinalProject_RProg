@@ -37,11 +37,11 @@ display_main_menu <- function(record_count, has_unsaved = FALSE, active_file = N
   cat("     RADAR — R-based Academic Data & Analytics Registry\n")
   cat("       Faculty & Academic Advising Console (All Programs)\n")
   cat("------------------------------------------------------------\n")
-  cat("  Date  :", today_str, "| Enrolled Students:", record_count, "\n")
+  cat("  Date  :", today_str, "| Recorded Students:", record_count, "\n")
   cat("  File  :", file_str, "| Status:", status_str, "\n")
   cat("============================================================\n")
   cat("  STUDENT RECORDS\n")
-  cat("    [1] Enroll / Add New Student\n")
+  cat("    [1] Add New Student Record\n")
   cat("    [2] View Class Roster (All Students)\n")
   cat("    [3] Search & Filter by Program or Standing\n")
   cat("    [4] Update Student Grades\n")
@@ -70,7 +70,7 @@ run_app <- function() {
       ncol(student_records), "tracked fields\n")
   cat("============================================================\n")
   str(student_records)
-  cat("\n[INFO] Starting fresh at 0 rows. Use [1] to enroll or [6] to import a CSV.\n")
+  cat("\n[INFO] Starting fresh at 0 rows. Use [1] to add a student record or [6] to import a CSV.\n")
 
   active_file <- NULL
   has_unsaved <- FALSE

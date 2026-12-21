@@ -79,8 +79,25 @@ load_from_csv <- function(filepath = "data/student_records.csv") {
       loaded$DateRecorded   <- as.Date(loaded$DateRecorded)
       rownames(loaded)      <- NULL
 
-      if (any(is.na(loaded$StudentId)) || any(is.na(loaded$DateRecorded))) {
-        cat("\n[WARNING] Some rows have invalid StudentId or DateRecorded values.\n")
+      # Strict data integrity checks (reject dirty/incomplete CSVs)
+      has_na <- !complete.cases(loaded)
+      has_blank <- !nzchar(trimws(loaded$FullName)) |
+                   !nzchar(trimws(loaded$Program)) |
+                   !nzchar(trimws(loaded$Remarks))
+      bad_range <- loaded$YearLevel < 1 | loaded$YearLevel > 4 |
+                   loaded$MidtermGrade < 0 | loaded$MidtermGrade > 100 |
+                   loaded$FinalExamGrade < 0 | loaded$FinalExamGrade > 100 |
+                   loaded$AttendanceRate < 0 | loaded$AttendanceRate > 100 |
+                   loaded$FinalAverage < 0 | loaded$FinalAverage > 100
+      bad_range[is.na(bad_range)] <- TRUE
+      dup_id <- duplicated(loaded$StudentId)
+
+      invalid_rows <- which(has_na | has_blank | bad_range | dup_id)
+      if (length(invalid_rows) > 0) {
+        cat("\n[ERROR] Import cancelled. CSV contains", length(invalid_rows),
+            "invalid/incomplete row(s) (row:", paste(invalid_rows, collapse = ", "), ").\n")
+        cat("        Check for missing values, duplicate StudentIds, or out-of-range grades/year.\n")
+        return(NULL)
       }
 
       cat("\n[SUCCESS] Loaded", nrow(loaded), "student record(s) from", filepath, "\n")
