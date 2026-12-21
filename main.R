@@ -5,21 +5,14 @@
 # ==============================================================================
 
 # 1. Load Required Packages ----------------------------------------------------
-required_packages <- c("dplyr", "ggplot2")
-missing_packages  <- required_packages[!(required_packages %in% rownames(installed.packages()))]
-
-if (length(missing_packages) > 0) {
-  stop(sprintf(
-    "Missing required package(s): %s. Install them with: install.packages(c(%s))",
-    paste(missing_packages, collapse = ", "),
-    paste(sprintf('"%s"', missing_packages), collapse = ", ")
-  ))
-}
-
-suppressPackageStartupMessages({
+if (!require("dplyr", quietly = TRUE)) {
+  install.packages("dplyr")
   library(dplyr)
+}
+if (!require("ggplot2", quietly = TRUE)) {
+  install.packages("ggplot2")
   library(ggplot2)
-})
+}
 
 # 2. Source All Project Modules (validation.R before crud.R) -------------------
 source("R/storage.R")
@@ -29,8 +22,9 @@ source("R/search_filter.R")
 source("R/analytics_plots.R")
 
 # 3. Main Menu Controller ------------------------------------------------------
-display_main_menu <- function(record_count, has_unsaved = FALSE) {
-  today_str <- format(Sys.Date(), "%B %d, %Y")
+display_main_menu <- function(record_count, has_unsaved = FALSE, active_file = NULL) {
+  today_str  <- format(Sys.Date(), "%B %d, %Y")
+  file_str   <- if (is.null(active_file)) "(New Session)" else basename(active_file)
   status_str <- if (has_unsaved) {
     "Unsaved changes"
   } else if (record_count == 0) {
@@ -43,8 +37,8 @@ display_main_menu <- function(record_count, has_unsaved = FALSE) {
   cat("     RADAR — R-based Academic Data & Analytics Registry\n")
   cat("       Faculty & Academic Advising Console (All Programs)\n")
   cat("------------------------------------------------------------\n")
-  cat(sprintf("  Date: %-22s | Enrolled Students: %d\n", today_str, record_count))
-  cat(sprintf("  Roster Status: %s\n", status_str))
+  cat("  Date  :", today_str, "| Enrolled Students:", record_count, "\n")
+  cat("  File  :", file_str, "| Status:", status_str, "\n")
   cat("============================================================\n")
   cat("  STUDENT RECORDS\n")
   cat("    [1] Enroll / Add New Student\n")
@@ -67,50 +61,35 @@ pause_for_menu <- function() {
 }
 
 run_app <- function() {
-  # Always initialize empty 10-column data.frame (0 pre-defined rows)
+  # Always initialize an empty 10-column data.frame (0 pre-defined rows)
   student_records <- init_student_records()
 
   cat("\n============================================================\n")
   cat("  Welcome to RADAR! Starting a fresh academic session.\n")
-  cat(sprintf(
-    "  Roster initialized: %d student(s) | %d tracked fields\n",
-    nrow(student_records), ncol(student_records)
-  ))
+  cat("  Roster initialized:", nrow(student_records), "student(s) |",
+      ncol(student_records), "tracked fields\n")
   cat("============================================================\n")
   str(student_records)
+  cat("\n[INFO] Starting fresh at 0 rows. Use [1] to enroll or [6] to import a CSV.\n")
 
-  # Optional rubric-safe startup prompt if a saved CSV already exists on disk
-  default_csv <- "data/student_records.csv"
-  if (file.exists(default_csv)) {
-    cat(sprintf("\n[INFO] Existing roster found at '%s'.\n", default_csv))
-    if (get_yes_no("Load existing roster now? (Y/N): ")) {
-      loaded <- load_from_csv(default_csv)
-      if (!is.null(loaded)) {
-        student_records <- loaded
-      }
-    }
-  } else {
-    cat("\n[INFO] No saved CSV found yet. Select [1] to enroll new students.\n")
-  }
-
-  # Track whether in-memory records have unsaved edits
+  active_file <- NULL
   has_unsaved <- FALSE
 
   repeat {
-    display_main_menu(nrow(student_records), has_unsaved)
+    display_main_menu(nrow(student_records), has_unsaved, active_file)
     choice <- trimws(readline(prompt = "Enter your selection (0-8): "))
 
     if (choice == "0") {
       if (has_unsaved && nrow(student_records) > 0) {
-        if (get_yes_no("You have unsaved changes. Export to CSV before exiting? (Y/N): ")) {
-          save_to_csv(student_records)
+        if (get_yes_no("You have unsaved changes. Save / Export to CSV before exiting? (Y/N): ")) {
+          saved_path <- prompt_save_roster(student_records, active_file = active_file)
+          if (!is.null(saved_path)) active_file <- saved_path
         }
       }
       cat("\nThank you for using RADAR (R-based Academic Data & Analytics Registry). Goodbye!\n")
       break
     }
 
-    # Catch unexpected runtime errors (e.g., unimplemented module) without crashing the menu
     tryCatch(
       {
         switch(
@@ -133,11 +112,10 @@ run_app <- function() {
             if (nrow(student_records) != before_n) has_unsaved <- TRUE
           },
           "6" = {
-            student_records <- handle_csv_menu(student_records)
-            if (isTRUE(attr(student_records, "csv_synced"))) {
-              has_unsaved <- FALSE
-              attr(student_records, "csv_synced") <- NULL
-            }
+            csv_res         <- handle_csv_menu(student_records, active_file = active_file)
+            student_records <- csv_res$df
+            active_file     <- csv_res$active_file
+            if (isTRUE(csv_res$synced)) has_unsaved <- FALSE
           },
           "7" = { show_summary_stats(student_records) },
           "8" = { generate_plots(student_records) },
@@ -147,11 +125,11 @@ run_app <- function() {
         )
       },
       error = function(e) {
-        cat(sprintf("\n[ERROR] Could not complete option [%s]: %s\n", choice, conditionMessage(e)))
+        cat("\n[ERROR] Could not complete option [", choice, "]: ",
+            conditionMessage(e), "\n", sep = "")
       }
     )
 
-    # Pause after direct actions so output stays visible before redrawing the menu
     if (choice %in% c("1", "2", "4", "5", "7", "8")) {
       pause_for_menu()
     }
