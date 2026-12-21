@@ -27,8 +27,9 @@ show_summary_stats <- function(df) {
       PassingRatePct = round(mean(Remarks == "Passed", na.rm = TRUE) * 100, 2)
     )
 
+  overall_df <- as.data.frame(overall_stats)
   cat("\n--- Overall Statistics ---\n")
-  print(as.data.frame(overall_stats), row.names = FALSE)
+  print(overall_df, row.names = FALSE)
 
   if (nrow(df) == 1) {
     cat("\n[NOTE] Standard deviation (StdDev) is NA when only 1 record exists.\n")
@@ -47,9 +48,15 @@ show_summary_stats <- function(df) {
       .groups        = "drop"
     )
 
+  program_df <- as.data.frame(program_stats)
   cat("\n--- Per-Program Statistics ---\n")
-  print(as.data.frame(program_stats), row.names = FALSE)
+  print(program_df, row.names = FALSE)
   cat("============================================================\n")
+
+  if (interactive()) {
+    tryCatch(View(overall_df, "Summary Stats - Overall"), error = function(e) NULL)
+    tryCatch(View(program_df, "Summary Stats - Per Program"), error = function(e) NULL)
+  }
 
   invisible(NULL)
 }
