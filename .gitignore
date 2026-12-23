@@ -13,3 +13,6 @@ Thumbs.db
 # Temporary / scratch files
 *.tmp
 *.log
+
+data/
+plots/
